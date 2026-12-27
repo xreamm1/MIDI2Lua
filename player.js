@@ -1,4 +1,4 @@
-const PLAYER=String.raw`-- MIDI2Lua 1.4 | LocalScript | StarterPlayerScripts
+const PLAYER=String.raw`-- MIDI2Lua 1.5 | LocalScript | StarterPlayerScripts
 -- PianoKey in PlayerGui takes priority over Studio keyboard input.
 local title, total, low, high = @TITLE@, @TOTAL@, @LOW@, @HIGH@
 local blocks = {
@@ -100,10 +100,13 @@ for midi=21,108 do
     if modifier then reserved[modifier]=true end
     bindings[midi]={symbol=symbol,code=Enum.KeyCode[name],mod=modifier and Enum.KeyCode[modifier]}
 end
-local virtual,bridge
+local virtual,bridge,manager
+local failed=false
 local held={}
 local hint
 local function output()
+    failed=false
+    manager=nil
     local event=root:FindFirstChild("PianoKey")
     if event and event:IsA("BindableEvent") then
         bridge=event
@@ -117,15 +120,33 @@ local function output()
     end
     if virtual then hint.Text="Keyboard  +" return true end
     if bus:GetAttribute("Connected") then hint.Text="Piano event  +" return true end
-    hint.Text="No piano input"
-    warn("MIDI2Lua: No PianoKey receiver. Keyboard simulation is only available in Studio.")
+    local ok,service=pcall(function()
+        return game:GetService("VirtualInputManager")
+    end)
+    if ok and service then
+        manager=service
+        hint.Text="VIM pending"
+        return true
+    end
+    hint.Text="VIM unavailable"
+    warn("MIDI2Lua: VirtualInputManager unavailable: "..tostring(service))
     return false
 end
 local function send(down,code)
-    local ok,err=pcall(function() virtual:SendKey(down,code,false) end)
+    if down and failed then return false end
+    local ok,err=pcall(function()
+        if manager then
+            manager:SendKeyEvent(down,code,false,game)
+        else
+            virtual:SendKey(down,code,false)
+        end
+    end)
     if not ok then
-        if hint.Text~="Input failed" then warn("MIDI2Lua: "..tostring(err)) end
-        hint.Text="Input failed"
+        if not failed then warn("MIDI2Lua: "..tostring(err)) end
+        failed=true
+        hint.Text=manager and "VIM rejected" or "Input failed"
+    elseif manager and not failed and hint.Text=="VIM pending" then
+        hint.Text="VIM  +"
     end
     return ok
 end
@@ -134,7 +155,7 @@ local function press(id,a,v)
     if bridge then
         a.event=bridge
         bridge:Fire(true,b.symbol,v,id,a.key,a.channel)
-    elseif virtual and not input:GetFocusedTextBox() then
+    elseif (virtual or manager) and not input:GetFocusedTextBox() then
         -- A shifted note and its natural share a physical key.
         if held[b.code] then
             send(false,b.code)
@@ -278,12 +299,15 @@ local function pump(ms)
         bi+=1
     end
 end
-local draw
+local draw,stop
 local function seek(ms)
     silence()
     bi,index,serial=1,1,0
     resetClock(math.clamp(ms,0,total))
-    if playing then pump(base) end
+    if playing then
+        pump(base)
+        if failed then stop() return end
+    end
     if draw then draw(base) end
 end
 local play,rate,pitch,repeatBtn,bpmLabel,triangle,pauseIcon
@@ -295,7 +319,7 @@ local function toggle()
     pauseIcon.Visible=playing
     seek(ms>=total and 0 or ms)
 end
-local function stop()
+stop=function()
     playing=false
     triangle.Visible=true pauseIcon.Visible=false
     seek(0)
@@ -472,7 +496,10 @@ bind(run.Heartbeat,function()
                 anchor=now
             else stop() end
             ms=base
-        else pump(ms) end
+        else
+            pump(ms)
+            if failed then stop() return end
+        end
     end
     draw(ms)
 end)
@@ -483,6 +510,6 @@ local ok,reason=pcall(initialize)
 if not ok then
     for _,conn in ipairs(connections) do conn:Disconnect() end
     gui:Destroy()
-    warn("MIDI2Lua 1.4: "..tostring(reason))
+    warn("MIDI2Lua 1.5: "..tostring(reason))
 end
 `;

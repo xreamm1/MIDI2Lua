@@ -7,7 +7,7 @@
 <title>MIDI2LUA</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
-<script defer src="midi.js"></script><script defer src="player.js?v=1.4"></script><script defer src="app.js?v=1.4"></script>
+<script defer src="midi.js"></script><script defer src="player.js?v=1.5"></script><script defer src="app.js?v=1.5"></script>
 </head>
 <body>
 <a href="#top" class="home" aria-label="Back to top"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 9 12 2 21 9V21H15V13H9V21H3Z"/></svg></a>
@@ -44,7 +44,7 @@
 <p>This independent offline converter turns a MIDI file into one LocalScript for your own Roblox Studio project. Drop a .mid or .midi file anywhere on this page, choose your settings and click “let's go!”.</p>
 <h3>How do I play it?</h3>
 <p>In StarterPlayer → StarterPlayerScripts, create a LocalScript and paste the output. Start a playtest, open your piano and press Insert or click Play. Press Delete or click the top-right X to close the player. Click the white song panel to open settings and shortcuts. The arrows change BPM by 10. Error margin randomly shortens notes by up to the displayed percentage. Leave it at zero for exact durations.</p>
-<p>The script has no sound generator. In Studio it sends piano keys using VirtualInput. For published projects, connect your piano to a BindableEvent named PianoKey in PlayerGui. The player sends (down, symbol, velocity, voice, midi, channel). “No piano input” means you need to connect your piano first. Keyboard simulation is not available in published games.</p>
+<p>The script has no sound generator. In Studio it sends piano keys using VirtualInput. For published projects, connect your piano to a BindableEvent named PianoKey in PlayerGui. The player sends (down, symbol, velocity, voice, midi, channel). If no receiver is connected, the player tries VirtualInputManager. Standard LocalScripts cannot use this internal service. “VIM rejected” means the call failed. See Output for the error.</p>
 </section>
 <dialog><h3></h3><p></p><form method="dialog"><button>ok!</button></form></dialog>
 </body></html>
