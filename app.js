@@ -131,7 +131,7 @@ window.ondrop=e=>{e.preventDefault();window.ondragleave();if(e.dataTransfer.file
 $("convert").onclick=()=>{
   if(!midi)return $("file").click();
   if(!song?.total)return;
-  const values={TITLE:JSON.stringify(title),TOTAL:song.total,LOW:song.lo,HIGH:song.hi,DATA:pack(song)};
+  const values={BPM:$("auto").checked?midi.bpm:+$("bpm").value,TITLE:JSON.stringify(title),TOTAL:song.total,LOW:song.lo,HIGH:song.hi,DATA:pack(song)};
   source=PLAYER.replace("local monitor = true","local monitor = "+!$("monitor").checked).replace(/@(\w+)@/g,(_,k)=>values[k]);
   $("code").value=source;
   $("size").textContent=(new Blob([source]).size/1024).toFixed(1)+" KB";

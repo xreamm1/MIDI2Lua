@@ -39,33 +39,39 @@ local function box(parent,x,y,w,h,color,text,button)
     end
     return obj
 end
-local frame=box(gui,-163,-88,327,176,dark)
-frame.Position=UDim2.new(.5,-163,.5,-88)
+local frame=box(gui,-163,-70,327,140,dark)
+frame.Position=UDim2.new(.5,-163,.5,-70)
 frame.Active=true
-local header=box(frame,12,0,222,31,nil,title)
-header.TextXAlignment=Enum.TextXAlignment.Left
+local body=box(frame,0,0,327,140)
+local settings=box(frame,0,140,327,216)
+settings.Visible=false
+local expanded,mini=false,false
+local waiting
+local refresh
+local function resize()
+    body.Visible=not mini
+    settings.Visible=expanded and not mini
+    frame.Size=xy(327,mini and 31 or (expanded and 356 or 140))
+    if not settings.Visible then waiting=nil if refresh then refresh() end end
+    local size=gui.AbsoluteSize
+    if size.Y>0 then
+        local pos=frame.AbsolutePosition
+        frame.Position=xy(pos.X,math.clamp(pos.Y,0,math.max(0,size.Y-frame.Size.Y.Offset)))
+    end
+end
 local function button(parent,x,y,w,h,label,color,fn)
     local b=box(parent,x,y,w,h,color,label,true)
     bind(b.Activated,fn)
     return b
 end
-local body=box(frame,0,31,327,145)
-local settings=box(body,0,145,327,110)
-settings.Visible=false
-local function resize()
-    frame.Size=xy(327,body.Visible and (settings.Visible and 286 or 176) or 31)
+local initialBPM=@BPM@
+local margin=0
+local function togglePanel()
+    if mini then mini=false else expanded=not expanded end
+    resize()
 end
-button(frame,235,0,30,30,"Keys",nil,function()
-    body.Visible=true
-    settings.Visible=not settings.Visible
-    resize()
-end)
-local mini
-mini=button(frame,265,0,30,30,"-",nil,function()
-    body.Visible=not body.Visible
-    mini.Text=body.Visible and "-" or "+"
-    resize()
-end)
+local small=button(frame,0,0,327,31,title.."   +",nil,togglePanel)
+small.Visible=false
 local alive=true
 local active,pool={},{}
 local created=0
@@ -94,7 +100,14 @@ local function close()
 end
 bind(gui.Destroying,cleanup)
 bind(script.Destroying,close)
-button(frame,295,0,30,30,"X",nil,close)
+button(settings,278,3,42,30,"X",slate,close)
+button(settings,230,3,42,30,"-",slate,function()
+    mini=true
+    small.Visible=true
+    resize()
+end)
+box(settings,8,3,215,30,nil,title)
+bind(small.Activated,function() small.Visible=false end)
 local speed,shift,loop=1,0,false
 local playing,base,anchor=false,0,0
 local clock=os.clock
@@ -120,6 +133,10 @@ local function note(id,k,v,finish,c)
             sound.PlaybackSpeed=2^((k-67)/12)
             sound:Play()
         end
+    end
+    if margin>0 then
+        local remaining=math.max(0,finish-position())
+        finish-=remaining*math.random()*margin/100
     end
     active[id]={key=k,finish=finish,sound=sound,channel=c}
     bus:Fire("on",k,v,id,c)
@@ -159,28 +176,35 @@ local function pump(ms)
         bi+=1
     end
 end
+local draw
 local function seek(ms)
     silence()
     bi,index,serial=1,1,0
     resetClock(math.clamp(ms,0,total))
     if playing then pump(base) end
+    if draw then draw(base) end
 end
-local play,rate,pitch,repeatBtn
+local play,rate,pitch,repeatBtn,bpmLabel,triangle,pauseIcon
 local function toggle()
     local ms=position()
     playing=not playing
-    play.Text=playing and "II" or (ms>0 and ms<total and "Resume" or "Play")
+    triangle.Visible=not playing
+    pauseIcon.Visible=playing
     seek(ms>=total and 0 or ms)
 end
 local function stop()
     playing=false
-    play.Text="Play"
+    triangle.Visible=true pauseIcon.Visible=false
     seek(0)
 end
-local function changeSpeed(delta)
+local function setRate(value)
     resetClock(position())
-    speed=math.clamp(math.round((speed+delta)*10)/10,.1,3)
-    rate.Text=string.format("Speed  %.1fx",speed)
+    speed=math.clamp(value,.1,3)
+    rate.Text=string.format("Speed  %.2fx",speed)
+    bpmLabel.Text="BPM: "..tostring(math.round(initialBPM*speed*10)/10)
+end
+local function changeSpeed(delta)
+    setRate(math.round((speed+delta)*10)/10)
 end
 local function transpose(delta)
     shift=math.clamp(shift+delta,-36,36)
@@ -192,26 +216,68 @@ local function looping()
     repeatBtn.Text=loop and "Loop  ON" or "Loop  OFF"
     repeatBtn.BackgroundColor3=loop and rgb(55,114,94) or slate
 end
-play=button(body,12,8,50,50,"Play",slate,toggle)
-button(body,77,8,50,50,"Stop",slate,stop)
-button(body,132,16,34,34,"+",nil,function() changeSpeed(.1) end)
-rate=box(body,166,16,122,34,slate,"Speed  1.0x")
-button(body,288,16,34,34,"-",nil,function() changeSpeed(-.1) end)
-button(body,6,69,34,31,"+",nil,function() transpose(1) end)
-pitch=box(body,40,69,117,31,slate,"Transpose  +0")
-button(body,157,69,34,31,"-",nil,function() transpose(-1) end)
-repeatBtn=button(body,196,69,117,31,"Loop  OFF",slate,looping)
-local hit=box(body,23,105,280,21,nil,"",true)
+play=button(body,12,8,50,50,"",nil,toggle)
+triangle=box(play,17,11,18,28)
+for j=0,13 do
+    local stripe=box(triangle,j,j,1,28-2*j,white)
+    stripe:FindFirstChildOfClass("UICorner"):Destroy()
+end
+pauseIcon=box(play,14,12,22,26)
+box(pauseIcon,0,0,7,26,white)
+box(pauseIcon,14,0,7,26,white)
+pauseIcon.Visible=false
+local stopBtn=button(body,81,8,50,50,"",nil,stop)
+local square=box(stopBtn,14,14,22,22,white)
+square:FindFirstChildOfClass("UICorner").CornerRadius=UDim.new(0,4)
+local function field(x,y,w,h,label,size)
+    local obj=box(body,x,y,w,h,slate,label)
+    obj:FindFirstChildOfClass("UICorner"):Destroy()
+    obj.TextSize=size
+    make("UIStroke",obj,{ApplyStrokeMode=Enum.ApplyStrokeMode.Border,Color=rgb(63,67,84),Thickness=4,LineJoinMode=Enum.LineJoinMode.Miter})
+    return obj
+end
+local function arrow(x,y,w,label,fn)
+    local a=button(body,x,y,w,34,label,nil,fn)
+    a.TextSize=25
+end
+bpmLabel=field(166,17,122,34,"",26)
+arrow(132,17,34,"^",function() setRate(speed+10/initialBPM) end)
+arrow(288,17,34,"v",function() setRate(speed-10/initialBPM) end)
+local marginLabel=field(40,71,117,31,"error margin: 0",18)
+local function vary(d)
+    margin=math.clamp(margin+d,0,99)
+    marginLabel.Text="error margin: "..margin
+end
+arrow(6,69,30,"↑",function() vary(1) end)
+arrow(161,69,24,"↓",function() vary(-1) end)
+local info=button(body,187,66,116,39,"",white,togglePanel)
+info:FindFirstChildOfClass("UICorner"):Destroy()
+local caption=box(info,2,0,112,14,nil,title)
+local timer=box(info,1,13,114,13,nil,"")
+local hint=box(info,1,25,114,13,nil,"settings  +")
+for _,label in ipairs({caption,timer,hint}) do
+    label.TextSize=13
+    label.Font=Enum.Font.SourceSans
+    label.TextColor3=rgb(12,12,14)
+end
+button(settings,4,39,30,29,"-",nil,function() changeSpeed(-.1) end)
+rate=box(settings,34,39,96,29,slate,"")
+button(settings,130,39,30,29,"+",nil,function() changeSpeed(.1) end)
+button(settings,160,39,27,29,"-",nil,function() transpose(-1) end)
+pitch=box(settings,187,39,110,29,slate,"Transpose  +0")
+button(settings,297,39,27,29,"+",nil,function() transpose(1) end)
+repeatBtn=button(settings,12,74,99,29,"Loop  OFF",slate,looping)
+box(settings,115,74,200,29,nil,"Keyboard shortcuts")
+setRate(1)
+local hit=box(body,23,113,280,21,nil,"",true)
 local bar=box(hit,0,8,280,5,rgb(50,50,60))
 local fill=box(bar,0,0,0,5,slate)
 local knob=box(bar,-5,-3,10,10,white)
-local timer=box(body,12,123,303,18,nil,"")
-timer.TextSize=13
 local function stamp(ms)
     return string.format("%02d:%02d",math.floor(ms/60000),math.floor(ms/1000)%60)
 end
 local lastText=""
-local function draw(ms)
+draw=function(ms)
     local x=math.round(280*math.clamp(ms/total,0,1))
     fill.Size=xy(x,5)
     knob.Position=xy(x-5,-3)
@@ -222,23 +288,24 @@ local actions={toggle,stop,looping,function() seek(position()-5000) end,function
 local keys={"P","O","L","Left","Right","X"}
 local labels={"Play","Stop","Loop","-5 sec","+5 sec","Close"}
 local buttons={}
-local waiting
-local function refresh()
+refresh=function()
     for j,b in ipairs(buttons) do b.Text=labels[j].."  "..(waiting==j and "..." or keys[j]) end
 end
 for j=1,#actions do
-    buttons[j]=button(settings,12+((j-1)%3)*102,5+math.floor((j-1)/3)*35,98,30,"",slate,function()
+    buttons[j]=button(settings,12+((j-1)%3)*102,105+math.floor((j-1)/3)*35,98,30,"",slate,function()
         waiting=j
         refresh()
     end)
 end
 refresh()
-box(settings,8,74,311,26,nil,"Click an action, then press a key. Esc cancels.")
+box(settings,8,174,311,26,nil,"Click an action, then press a key. Esc cancels.")
 local drag,start,origin,scrub
 local mouse=Enum.UserInputType.MouseButton1
 local touch=Enum.UserInputType.Touch
-bind(header.InputBegan,function(i)
+bind(frame.InputBegan,function(i)
     if i.UserInputType==mouse or i.UserInputType==touch then
+        local y=i.Position.Y-frame.AbsolutePosition.Y
+        if not mini and y>=110 and y<=136 then return end
         drag,start,origin=i,i.Position,frame.AbsolutePosition
     end
 end)
@@ -258,7 +325,7 @@ bind(input.InputChanged,function(i)
     if drag and (i==drag or move) then
         local d=i.Position-start
         local size=gui.AbsoluteSize
-        frame.Position=xy(math.clamp(origin.X+d.X,0,math.max(0,size.X-327)),math.clamp(origin.Y+d.Y,0,math.max(0,size.Y-31)))
+        frame.Position=xy(math.clamp(origin.X+d.X,0,math.max(0,size.X-327)),math.clamp(origin.Y+d.Y,0,math.max(0,size.Y-frame.AbsoluteSize.Y)))
     elseif scrub and (i==scrub or move) then base=target(i) draw(base) end
 end)
 bind(input.InputEnded,function(i)
@@ -283,7 +350,7 @@ bind(input.InputBegan,function(i,used)
 end)
 draw(0)
 bind(run.Heartbeat,function()
-    if scrub then return end
+    if scrub or not playing then return end
     local ms=position()
     if playing then
         if ms>=total then
@@ -299,3 +366,6 @@ bind(run.Heartbeat,function()
     draw(ms)
 end)
 `;
+
+
+
