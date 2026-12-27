@@ -1,4 +1,4 @@
-const PLAYER=String.raw`-- MIDI2Lua | LocalScript | StarterPlayerScripts
+const PLAYER=String.raw`-- MIDI2Lua 1.1 | LocalScript | StarterPlayerScripts
 -- Set monitor to false when using your project's piano.
 local monitor = true
 local title, total, low, high = @TITLE@, @TOTAL@, @LOW@, @HIGH@
@@ -23,7 +23,8 @@ local function make(class,parent,props)
     obj.Parent=parent
     return obj
 end
-local gui=make("ScreenGui",root,{Name="MIDI2Lua",ResetOnSpawn=false,DisplayOrder=40})
+local gui=make("ScreenGui",nil,{Name="MIDI2Lua",ResetOnSpawn=false,DisplayOrder=40})
+local function initialize()
 local bus=make("BindableEvent",gui,{Name="Piano"})
 local function box(parent,x,y,w,h,color,text,button)
     local obj=make(text and (button and "TextButton" or "TextLabel") or "Frame",parent,{
@@ -70,7 +71,7 @@ local function togglePanel()
     if mini then mini=false else expanded=not expanded end
     resize()
 end
-local small=button(frame,0,0,327,31,title.."   +",nil,togglePanel)
+local small=button(frame,0,0,302,31,title.."   +",nil,togglePanel)
 small.Visible=false
 local alive=true
 local active,pool={},{}
@@ -90,16 +91,23 @@ end
 local function cleanup()
     if not alive then return end
     alive=false
-    silence()
+    pcall(silence)
     for _,conn in ipairs(connections) do conn:Disconnect() end
     table.clear(connections)
 end
 local function close()
+    if not alive then return end
     cleanup()
     gui:Destroy()
 end
 bind(gui.Destroying,cleanup)
-bind(script.Destroying,close)
+if typeof(script)=="Instance" then
+    bind(script.Destroying,close)
+end
+local exitButton=button(frame,303,0,24,20,"X",nil,close)
+exitButton.Name="Close"
+exitButton.ZIndex=10
+exitButton.TextSize=16
 button(settings,278,3,42,30,"X",slate,close)
 button(settings,230,3,42,30,"-",slate,function()
     mini=true
@@ -242,7 +250,7 @@ local function arrow(x,y,w,label,fn)
 end
 bpmLabel=field(166,17,122,34,"",26)
 arrow(132,17,34,"^",function() setRate(speed+10/initialBPM) end)
-arrow(288,17,34,"v",function() setRate(speed-10/initialBPM) end)
+arrow(288,21,34,"v",function() setRate(speed-10/initialBPM) end)
 local marginLabel=field(40,71,117,31,"error margin: 0",18)
 local function vary(d)
     margin=math.clamp(margin+d,0,99)
@@ -365,7 +373,13 @@ bind(run.Heartbeat,function()
     end
     draw(ms)
 end)
+-- Publish only after every control and connection is ready.
+gui.Parent=root
+end
+local ok,reason=pcall(initialize)
+if not ok then
+    for _,conn in ipairs(connections) do conn:Disconnect() end
+    gui:Destroy()
+    warn("MIDI2Lua 1.1: "..tostring(reason))
+end
 `;
-
-
-
