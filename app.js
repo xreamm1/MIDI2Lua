@@ -82,6 +82,7 @@ $("all").onchange=()=>{
   flags.forEach(id=>$(id).checked=$("all").checked);update()
 };
 const help={
+  compact:"Use packed note data for large files. Leave off for editable keypress and rest calls. Both versions include the same player.",
   full:"Use the full A0–C8 range. When off, notes outside C2–C7 move by whole octaves into the 61-key range.",
   auto:"Follow the MIDI tempo map. Enter a different starting BPM to scale the whole map, including tempo changes.",
   lengths:"Keep the original time between key press and release. Otherwise each press lasts 70 ms before sustain.",
@@ -127,14 +128,41 @@ $("file").onchange=e=>{load(e.target.files[0]);};
 window.ondragover=e=>{e.preventDefault();$("file").classList.add("over")};
 window.ondragleave=()=>$("file").classList.remove("over");
 window.ondrop=e=>{e.preventDefault();window.ondragleave();if(e.dataTransfer.files.length){$("file").files=e.dataTransfer.files;load(e.dataTransfer.files[0])}};
+const layout="1!2@34$5%6^78*9(0qQwWeErtTyYuiIoOpPasSdDfgGhHjJklLzZxcCvVbBnm";
+function symbol(k){
+  if(k<36)return "Ctrl+"+"1234567890qwert"[k-21];
+  if(k===97)return "M";
+  if(k>97)return "Ctrl+"+"uiopasdfghj"[k-98];
+  return layout[k-36]
+}
+function readable(notes,bpm){
+  const beats=ms=>Number((ms*bpm/60000).toPrecision(12));
+  const chunks=[];
+  for(let i=0;i<notes.length;i+=256){
+    const first=notes[i].s,lines=[];
+    let prev=first,end=0,v=96,c=0;
+    for(const n of notes.slice(i,i+256)){
+      if(n.s>prev)lines.push("rest("+beats(n.s-prev)+", bpm)");
+      if(c!==n.c)lines.push("setChannel("+(c=n.c)+")");
+      if(v!==n.v)lines.push("adjustVelocity("+(v=n.v)+")");
+      lines.push('keypress("'+symbol(n.k)+'", '+beats(n.d)+', bpm)');
+      prev=n.s;end=Math.max(end,n.s+n.d)
+    }
+    chunks.push("{"+first+","+end+",function(keypress,rest,adjustVelocity,setChannel,bpm)\n"+lines.join("\n")+"\nend}")
+  }
+  return chunks.join(",\n")
+}
+$("compact").onchange=update;
 $("convert").onclick=()=>{
   if(!midi)return $("file").click();
   if(!song?.total)return;
-  const values={BPM:$("auto").checked?midi.bpm:+$("bpm").value,TITLE:JSON.stringify(title),TOTAL:song.total,LOW:song.lo,HIGH:song.hi,DATA:pack(song)};
+  const values={BPM:$("auto").checked?midi.bpm:+$("bpm").value,TITLE:JSON.stringify(title),TOTAL:song.total,LOW:song.lo,HIGH:song.hi};
+  values.DATA=$("compact").checked?pack(song):readable(song.notes,values.BPM);
   source=PLAYER.replace(/@(\w+)@/g,(_,k)=>values[k]);
   $("code").value=source;
+  $("code").scrollTop=$("compact").checked?0:6*parseFloat(getComputedStyle($("code")).fontSize)*1.17;
   $("size").textContent=(new Blob([source]).size/1024).toFixed(1)+" KB";
-  $("msg").textContent=source.length>190000?"Large output. Check that Studio accepts the full script.":"";
+  $("msg").textContent=source.length>190000?"Large output. Try compact script if Studio cannot paste the full text.":"";
   exportsUI.forEach(b=>b.disabled=false)
 };
 $("copy").onclick=async()=>{

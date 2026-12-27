@@ -7,7 +7,7 @@
 <title>MIDI2LUA</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
-<script defer src="midi.js"></script><script defer src="player.js?v=1.2"></script><script defer src="app.js?v=1.2"></script>
+<script defer src="midi.js"></script><script defer src="player.js?v=1.3"></script><script defer src="app.js?v=1.3"></script>
 </head>
 <body>
 <a href="#top" class="home" aria-label="Back to top"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 9 12 2 21 9V21H15V13H9V21H3Z"/></svg></a>
@@ -28,9 +28,10 @@
 <div class="option"><input id="all" type="checkbox"><label for="all">check/uncheck all</label></div>
 <div class="option"><input id="full" type="checkbox" ><label for="full">midi88 conversion</label><button data-help="full">?</button></div>
 <div class="option"><input id="auto" type="checkbox" checked><label for="auto">detect bpm</label><button data-help="auto">?</button></div>
-<div class="option"><input id="lengths" type="checkbox" ><label for="lengths">use midi note lengths</label><button data-help="lengths">?</button></div>
-<div class="option"><input id="velocity" type="checkbox" ><label for="velocity">use note velocity</label><button data-help="velocity">?</button></div>
+<div class="option"><input id="lengths" type="checkbox" checked><label for="lengths">use midi note lengths</label><button data-help="lengths">?</button></div>
+<div class="option"><input id="velocity" type="checkbox" checked><label for="velocity">use note velocity</label><button data-help="velocity">?</button></div>
 <div class="option"><input id="sustain" type="checkbox" ><label for="sustain">use sustain pedal</label><button data-help="sustain">?</button></div>
+<div class="option"><input id="compact" type="checkbox"><label for="compact">compact script</label><button data-help="compact">?</button></div>
 <p>Want to play your MIDI in Roblox Studio? <a href="#about">Click Me</a></p>
 <button id="convert">let's go!</button>
 <div id="msg" role="status"></div>

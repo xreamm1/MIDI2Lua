@@ -1,4 +1,4 @@
-const PLAYER=String.raw`-- MIDI2Lua 1.2 | LocalScript | StarterPlayerScripts
+const PLAYER=String.raw`-- MIDI2Lua 1.3 | LocalScript | StarterPlayerScripts
 -- PianoKey in PlayerGui takes priority over Studio keyboard input.
 local title, total, low, high = @TITLE@, @TOTAL@, @LOW@, @HIGH@
 local blocks = {
@@ -207,6 +207,37 @@ local function note(id,k,v,finish,c)
     bus:Fire("on",k,v,id,c,bindings[k].symbol)
 end
 local bi,index,last,serial=1,1,0,0
+local pitches={}
+for k,b in pairs(bindings) do pitches[b.symbol]=k end
+-- Compile a readable block on first use. All subsequent seeks use packed bytes.
+local function materialize(block)
+    if type(block[3])=="string" then return block[3] end
+    local bytes={}
+    local delta,velocity,channel=0,96,0
+    local function encode(n)
+        while n>=32 do
+            table.insert(bytes,string.char(80+n%32))
+            n=math.floor(n/32)
+        end
+        table.insert(bytes,string.char(48+n))
+    end
+    local function rest(beats,bpm)
+        delta+=math.round(beats*60000/bpm)
+    end
+    local function keypress(symbol,beats,bpm)
+        encode(delta)
+        encode(math.max(1,math.round(beats*60000/bpm)))
+        encode(pitches[symbol])
+        encode(velocity)
+        encode(channel)
+        delta=0
+    end
+    local function adjustVelocity(value) velocity=value end
+    local function setChannel(value) channel=value end
+    block[3](keypress,rest,adjustVelocity,setChannel,initialBPM)
+    block[3]=table.concat(bytes)
+    return block[3]
+end
 local data=""
 local function number()
     local value,m=0,1
@@ -224,7 +255,7 @@ local function pump(ms)
         local b=blocks[bi]
         if b[1]>ms then break end
         if b[2]>ms then
-            data=b[3]
+            data=materialize(b)
             if index==1 then last=b[1] end
             while index<=#data do
                 local mark=index
@@ -446,6 +477,6 @@ local ok,reason=pcall(initialize)
 if not ok then
     for _,conn in ipairs(connections) do conn:Disconnect() end
     gui:Destroy()
-    warn("MIDI2Lua 1.2: "..tostring(reason))
+    warn("MIDI2Lua 1.3: "..tostring(reason))
 end
 `;
