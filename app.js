@@ -1,6 +1,6 @@
 "use strict";
 const $=id=>document.getElementById(id);
-const flags=["auto","full","lengths","velocity","sustain","monitor"];
+const flags=["auto","full","lengths","velocity","sustain"];
 const exportsUI=document.querySelectorAll(".actions button");
 let midi,song,title,revision=0,source="";
 let audio,out,wave,playing=false,offset=0,epoch=0,next=0,timer,voices=new Set();
@@ -87,7 +87,6 @@ const help={
   lengths:"Keep the original time between key press and release. Otherwise each press lasts 70 ms before sustain.",
   velocity:"Use each note’s MIDI velocity (1–127). Otherwise the player uses 96.",
   sustain:"Hold released notes while the sustain pedal (CC64) is down on their MIDI channel.",
-  monitor:"Disable the Roblox test tone and send notes only to the local Piano event. Connect your own instrument first. Browser preview is unaffected."
 };
 for(const b of document.querySelectorAll("[data-help]"))b.onclick=()=>{
   const dialog=document.querySelector("dialog");
@@ -132,7 +131,7 @@ $("convert").onclick=()=>{
   if(!midi)return $("file").click();
   if(!song?.total)return;
   const values={BPM:$("auto").checked?midi.bpm:+$("bpm").value,TITLE:JSON.stringify(title),TOTAL:song.total,LOW:song.lo,HIGH:song.hi,DATA:pack(song)};
-  source=PLAYER.replace("local monitor = true","local monitor = "+!$("monitor").checked).replace(/@(\w+)@/g,(_,k)=>values[k]);
+  source=PLAYER.replace(/@(\w+)@/g,(_,k)=>values[k]);
   $("code").value=source;
   $("size").textContent=(new Blob([source]).size/1024).toFixed(1)+" KB";
   $("msg").textContent=source.length>190000?"Large output. Check that Studio accepts the full script.":"";

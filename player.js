@@ -1,6 +1,5 @@
-const PLAYER=String.raw`-- MIDI2Lua 1.1 | LocalScript | StarterPlayerScripts
--- Set monitor to false when using your project's piano.
-local monitor = true
+const PLAYER=String.raw`-- MIDI2Lua 1.2 | LocalScript | StarterPlayerScripts
+-- PianoKey in PlayerGui takes priority over Studio keyboard input.
 local title, total, low, high = @TITLE@, @TOTAL@, @LOW@, @HIGH@
 local blocks = {
 @DATA@
@@ -74,15 +73,85 @@ end
 local small=button(frame,0,0,302,31,title.."   +",nil,togglePanel)
 small.Visible=false
 local alive=true
-local active,pool={},{}
-local created=0
+local active={}
+local layout="1!2@34$5%6^78*9(0qQwWeErtTyYuiIoOpPasSdDfgGhHjJklLzZxcCvVbBnm"
+local digits={"Zero","One","Two","Three","Four","Five","Six","Seven","Eight","Nine"}
+local bindings,reserved={},{}
+for midi=21,108 do
+    local symbol,key,modifier
+    if midi<36 or midi>96 then
+        local n=midi<36 and midi-20 or midi-96
+        local extra=midi<36 and "1234567890qwert" or "muiopasdfghj"
+        key=extra:sub(n,n)
+        symbol=midi==97 and "M" or "Ctrl+"..key
+        modifier=midi==97 and "LeftShift" or "LeftControl"
+    else
+        local n=midi-35
+        symbol=layout:sub(n,n)
+        if symbol:match("[a-z0-9]") then
+            key=symbol
+        else
+            modifier="LeftShift"
+            key=layout:sub(n-1,n-1)
+        end
+    end
+    local name=tonumber(key) and digits[tonumber(key)+1] or key:upper()
+    reserved[name]=true
+    if modifier then reserved[modifier]=true end
+    bindings[midi]={symbol=symbol,code=Enum.KeyCode[name],mod=modifier and Enum.KeyCode[modifier]}
+end
+local virtual,bridge
+local held={}
+local hint
+local function output()
+    local event=root:FindFirstChild("PianoKey")
+    if event and event:IsA("BindableEvent") then
+        bridge=event
+        hint.Text="PianoKey  +"
+        return
+    end
+    bridge=nil
+    if not virtual and run:IsStudio() then
+        local ok,device=pcall(function() return input:CreateVirtualInput() end)
+        if ok then virtual=device end
+    end
+    hint.Text=virtual and "Keyboard  +" or "Piano event  +"
+end
+local function send(down,code)
+    local ok,err=pcall(function() virtual:SendKey(down,code,false) end)
+    if not ok then
+        if hint.Text~="Input failed" then warn("MIDI2Lua: "..tostring(err)) end
+        hint.Text="Input failed"
+    end
+    return ok
+end
+local function press(id,a,v)
+    local b=bindings[a.key]
+    if bridge then
+        a.event=bridge
+        bridge:Fire(true,b.symbol,v,id,a.key,a.channel)
+    elseif virtual and not input:GetFocusedTextBox() then
+        -- A shifted note and its natural share a physical key.
+        if held[b.code] then
+            send(false,b.code)
+            held[b.code]=nil
+        end
+        local mod=b.mod
+        if mod and not send(true,mod) then return end
+        if send(true,b.code) then held[b.code]=id end
+        if mod then send(false,mod) end
+    end
+end
 local function release(id)
     local a=active[id]
-    if a.sound then
-        a.sound:Stop()
-        table.insert(pool,a.sound)
+    local b=bindings[a.key]
+    if a.event then
+        a.event:Fire(false,b.symbol,0,id,a.key,a.channel)
+    elseif held[b.code]==id then
+        send(false,b.code)
+        held[b.code]=nil
     end
-    bus:Fire("off",a.key,0,id,a.channel)
+    bus:Fire("off",a.key,0,id,a.channel,b.symbol)
     active[id]=nil
 end
 local function silence()
@@ -129,25 +198,13 @@ local function note(id,k,v,finish,c)
     k+=shift
     while k<low do k+=12 end
     while k>high do k-=12 end
-    local sound
-    if monitor then
-        sound=table.remove(pool)
-        if not sound and created<48 then
-            created+=1
-            sound=make("Sound",gui,{SoundId="rbxasset://sounds/volume_slider.ogg",Looped=true})
-        end
-        if sound then
-            sound.Volume=v/127*.12
-            sound.PlaybackSpeed=2^((k-67)/12)
-            sound:Play()
-        end
-    end
     if margin>0 then
         local remaining=math.max(0,finish-position())
         finish-=remaining*math.random()*margin/100
     end
-    active[id]={key=k,finish=finish,sound=sound,channel=c}
-    bus:Fire("on",k,v,id,c)
+    active[id]={key=k,finish=finish,channel=c}
+    press(id,active[id],v)
+    bus:Fire("on",k,v,id,c,bindings[k].symbol)
 end
 local bi,index,last,serial=1,1,0,0
 local data=""
@@ -195,6 +252,7 @@ end
 local play,rate,pitch,repeatBtn,bpmLabel,triangle,pauseIcon
 local function toggle()
     local ms=position()
+    if not playing then output() end
     playing=not playing
     triangle.Visible=not playing
     pauseIcon.Visible=playing
@@ -262,7 +320,7 @@ local info=button(body,187,66,116,39,"",white,togglePanel)
 info:FindFirstChildOfClass("UICorner"):Destroy()
 local caption=box(info,2,0,112,14,nil,title)
 local timer=box(info,1,13,114,13,nil,"")
-local hint=box(info,1,25,114,13,nil,"settings  +")
+hint=box(info,1,25,114,13,nil,"settings  +")
 for _,label in ipairs({caption,timer,hint}) do
     label.TextSize=13
     label.Font=Enum.Font.SourceSans
@@ -293,7 +351,7 @@ draw=function(ms)
     if text~=lastText then timer.Text=text lastText=text end
 end
 local actions={toggle,stop,looping,function() seek(position()-5000) end,function() seek(position()+5000) end,close}
-local keys={"P","O","L","Left","Right","X"}
+local keys={"Insert","Home","End","Left","Right","Delete"}
 local labels={"Play","Stop","Loop","-5 sec","+5 sec","Close"}
 local buttons={}
 refresh=function()
@@ -306,7 +364,7 @@ for j=1,#actions do
     end)
 end
 refresh()
-box(settings,8,174,311,26,nil,"Click an action, then press a key. Esc cancels.")
+box(settings,8,174,311,26,nil,"Pick a non-piano key. Esc cancels.")
 local drag,start,origin,scrub
 local mouse=Enum.UserInputType.MouseButton1
 local touch=Enum.UserInputType.Touch
@@ -328,6 +386,13 @@ bind(hit.InputBegan,function(i)
         draw(base)
     end
 end)
+bind(input.TextBoxFocused,function()
+    if playing then toggle() end
+end)
+bind(input.WindowFocusReleased,function()
+    drag,scrub=nil,nil
+    if playing then toggle() end
+end)
 bind(input.InputChanged,function(i)
     local move=i.UserInputType==Enum.UserInputType.MouseMovement
     if drag and (i==drag or move) then
@@ -343,6 +408,7 @@ end)
 bind(input.InputBegan,function(i,used)
     if i.UserInputType~=Enum.UserInputType.Keyboard or input:GetFocusedTextBox() or scrub then return end
     local key=i.KeyCode.Name
+    if reserved[key] then return end
     if waiting then
         local j=table.find(keys,key)
         if key~="Escape" and key~="Unknown" then
@@ -380,6 +446,6 @@ local ok,reason=pcall(initialize)
 if not ok then
     for _,conn in ipairs(connections) do conn:Disconnect() end
     gui:Destroy()
-    warn("MIDI2Lua 1.1: "..tostring(reason))
+    warn("MIDI2Lua 1.2: "..tostring(reason))
 end
 `;
