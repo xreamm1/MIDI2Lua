@@ -136,19 +136,27 @@ function symbol(k){
   return layout[k-36]
 }
 function readable(notes,bpm){
-  const beats=ms=>Number((ms*bpm/60000).toPrecision(12));
+  // Shortest decimal beat value that decodes to the original millisecond.
+  function beats(ms){
+    const value=ms*bpm/60000;
+    for(let i=0;i<10;i++){
+      const n=+value.toFixed(i);
+      if(Math.abs(n*60000/bpm-ms)<.499999)return n
+    }
+    return value
+  }
   const chunks=[];
   for(let i=0;i<notes.length;i+=256){
     const first=notes[i].s,lines=[];
-    let prev=first,end=0,v=96,c=0;
+    let prev=first,end=0,meta="";
     for(const n of notes.slice(i,i+256)){
       if(n.s>prev)lines.push("rest("+beats(n.s-prev)+", bpm)");
-      if(c!==n.c)lines.push("setChannel("+(c=n.c)+")");
-      if(v!==n.v)lines.push("adjustVelocity("+(v=n.v)+")");
+      const value=n.c*128+n.v;
+      meta+=String.fromCharCode(40+Math.floor(value/47),40+value%47);
       lines.push('keypress("'+symbol(n.k)+'", '+beats(n.d)+', bpm)');
       prev=n.s;end=Math.max(end,n.s+n.d)
     }
-    chunks.push("{"+first+","+end+",function(keypress,rest,adjustVelocity,setChannel,bpm)\n"+lines.join("\n")+"\nend}")
+    chunks.push("{"+first+","+end+",function(keypress,rest,bpm)\n"+lines.join("\n")+'\nend,"'+meta+'"}')
   }
   return chunks.join(",\n")
 }
@@ -161,7 +169,7 @@ $("convert").onclick=()=>{
   source=PLAYER.replace(/@(\w+)@/g,(_,k)=>values[k]);
   $("code").value=source;
   $("code").scrollTop=$("compact").checked?0:6*parseFloat(getComputedStyle($("code")).fontSize)*1.17;
-  $("size").textContent=(new Blob([source]).size/1024).toFixed(1)+" KB";
+  $("size").textContent=(source.match(/\n/g).length+1)+" lines · "+(new Blob([source]).size/1024).toFixed(1)+" KB";
   $("msg").textContent=source.length>190000?"Large output. Try compact script if Studio cannot paste the full text.":"";
   exportsUI.forEach(b=>b.disabled=false)
 };

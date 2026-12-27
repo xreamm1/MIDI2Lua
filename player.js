@@ -1,4 +1,4 @@
-const PLAYER=String.raw`-- MIDI2Lua 1.3 | LocalScript | StarterPlayerScripts
+const PLAYER=String.raw`-- MIDI2Lua 1.4 | LocalScript | StarterPlayerScripts
 -- PianoKey in PlayerGui takes priority over Studio keyboard input.
 local title, total, low, high = @TITLE@, @TOTAL@, @LOW@, @HIGH@
 local blocks = {
@@ -108,14 +108,18 @@ local function output()
     if event and event:IsA("BindableEvent") then
         bridge=event
         hint.Text="PianoKey  +"
-        return
+        return true
     end
     bridge=nil
     if not virtual and run:IsStudio() then
         local ok,device=pcall(function() return input:CreateVirtualInput() end)
         if ok then virtual=device end
     end
-    hint.Text=virtual and "Keyboard  +" or "Piano event  +"
+    if virtual then hint.Text="Keyboard  +" return true end
+    if bus:GetAttribute("Connected") then hint.Text="Piano event  +" return true end
+    hint.Text="No piano input"
+    warn("MIDI2Lua: No PianoKey receiver. Keyboard simulation is only available in Studio.")
+    return false
 end
 local function send(down,code)
     local ok,err=pcall(function() virtual:SendKey(down,code,false) end)
@@ -213,7 +217,7 @@ for k,b in pairs(bindings) do pitches[b.symbol]=k end
 local function materialize(block)
     if type(block[3])=="string" then return block[3] end
     local bytes={}
-    local delta,velocity,channel=0,96,0
+    local delta,cursor=0,1
     local function encode(n)
         while n>=32 do
             table.insert(bytes,string.char(80+n%32))
@@ -228,13 +232,15 @@ local function materialize(block)
         encode(delta)
         encode(math.max(1,math.round(beats*60000/bpm)))
         encode(pitches[symbol])
-        encode(velocity)
-        encode(channel)
+        local x,y=string.byte(block[4],cursor,cursor+1)
+        local value=(x-40)*47+y-40
+        encode(value%128)
+        encode(math.floor(value/128))
+        cursor+=2
         delta=0
     end
-    local function adjustVelocity(value) velocity=value end
-    local function setChannel(value) channel=value end
-    block[3](keypress,rest,adjustVelocity,setChannel,initialBPM)
+    block[3](keypress,rest,initialBPM)
+    block[4]=nil
     block[3]=table.concat(bytes)
     return block[3]
 end
@@ -283,7 +289,7 @@ end
 local play,rate,pitch,repeatBtn,bpmLabel,triangle,pauseIcon
 local function toggle()
     local ms=position()
-    if not playing then output() end
+    if not playing and not output() then return end
     playing=not playing
     triangle.Visible=not playing
     pauseIcon.Visible=playing
@@ -477,6 +483,6 @@ local ok,reason=pcall(initialize)
 if not ok then
     for _,conn in ipairs(connections) do conn:Disconnect() end
     gui:Destroy()
-    warn("MIDI2Lua 1.3: "..tostring(reason))
+    warn("MIDI2Lua 1.4: "..tostring(reason))
 end
 `;
