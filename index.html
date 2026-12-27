@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; connect-src 'none'; img-src data:; object-src 'none'; base-uri 'none'">
+<title>MIDI2LUA</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script defer src="midi.js"></script><script defer src="player.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+<a href="#top" class="home" aria-label="Back to top"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 9 12 2 21 9V21H15V13H9V21H3Z"/></svg></a>
+<main id="top">
+<h1>midi2lua - a revolutionary roblox autoplaying tool.</h1>
+<label for="bpm">enter bpm:</label>
+<input id="bpm" type="number" value="120" min="1" max="3000" step="any" placeholder="Enter BPM">
+<input id="file" type="file" accept=".mid,.midi" aria-label="Choose or drop a MIDI file">
+<div id="preview" hidden>
+<small id="meta"></small>
+<div class="transport">
+<button id="play" aria-label="Play or pause"><svg viewBox="0 0 24 24" width="18" height="18"><path id="shape" fill="white"/></svg></button>
+<button id="stop" aria-label="Stop">■</button>
+<input id="progress" type="range" min="0" max="1" value="0" aria-label="Seek"><output id="time"></output>
+</div>
+<details id="tracks"><summary id="count"></summary><div id="list"></div></details>
+</div>
+<div class="option"><input id="all" type="checkbox"><label for="all">check/uncheck all</label></div>
+<div class="option"><input id="full" type="checkbox" ><label for="full">midi88 conversion</label><button data-help="full">?</button></div>
+<div class="option"><input id="auto" type="checkbox" checked><label for="auto">detect bpm</label><button data-help="auto">?</button></div>
+<div class="option"><input id="lengths" type="checkbox" ><label for="lengths">use midi note lengths</label><button data-help="lengths">?</button></div>
+<div class="option"><input id="velocity" type="checkbox" ><label for="velocity">use note velocity</label><button data-help="velocity">?</button></div>
+<div class="option"><input id="sustain" type="checkbox" ><label for="sustain">use sustain pedal</label><button data-help="sustain">?</button></div>
+<div class="option"><input id="monitor" type="checkbox" ><label for="monitor">use project piano only</label><button data-help="monitor">?</button></div>
+<p>Want to play your MIDI in Roblox Studio? <a href="#about">Click Me</a></p>
+<button id="convert">let's go!</button>
+<div id="msg" role="status"></div>
+<textarea id="code" readonly spellcheck="false" wrap="off" aria-label="Luau output" placeholder="Converted output will appear here..."></textarea>
+<small id="size" role="status"></small>
+<div class="actions"><button id="copy" disabled>copy script</button><button data-ext="lua" disabled>save as lua</button><button data-ext="txt" disabled>save as txt</button></div>
+</main>
+<section id="about">
+<h2>About MIDI2LUA</h2>
+<p>This independent offline converter turns a MIDI file into one LocalScript for your own Roblox Studio project. Drop a .mid or .midi file anywhere on this page, choose your settings and click “let's go!”.</p>
+<h3>How do I play it?</h3>
+<p>In StarterPlayer → StarterPlayerScripts, create a LocalScript and paste the output. Start a playtest, then press P. Click Keys in the player to change shortcuts.</p>
+<p>The built-in test tone uses a local Roblox sound. To use your own piano, connect to PlayerGui.MIDI2Lua.Piano and select “use project piano only”.</p>
+</section>
+<dialog><h3></h3><p></p><form method="dialog"><button>ok!</button></form></dialog>
+</body></html>

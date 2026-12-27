@@ -1,0 +1,35 @@
+body{background:#121212;color:#e0e0e0;font:16px Arial,sans-serif;margin:0;padding:20px}
+main,section{background:#1e1e1e;max-width:600px;margin:auto;border-radius:12px;box-shadow:0 6px 18px #0002}
+main{padding:40px;text-align:center;display:flex;flex-direction:column;align-items:center}
+h1{font-size:32px;line-height:1;letter-spacing:1px;color:white;margin:21px 0 20px}
+a{color:#4eaaff;text-decoration:none}
+a:hover{text-decoration:underline}
+.home{position:fixed;left:20px;top:20px;display:grid;place-items:center;background:#fafafa;border:1px solid #ddd;color:#404040;width:50px;height:50px;border-radius:50%;box-shadow:0 3px 10px #0003}
+label{font-size:1.1rem;margin-bottom:5px}
+button,input,textarea{width:100%;margin:10px 0;padding:12px;border:1px solid #444;border-radius:8px;background:#1e1e1e;color:inherit;font-size:16px}
+button,input[type=file],input[type=checkbox],input[type=range],summary,.option label{cursor:pointer}
+input[type=file]{padding:8px;background:#2a2a2a}
+input.over{outline:2px dashed #4eaaff}
+.option,.actions,.transport,#list label{display:flex;align-items:center;justify-content:center;gap:10px}
+input[type=checkbox]{width:13px;height:13px;margin:10px 0}
+button{color:white;background:#444;font-weight:bold;border:0;transition:background .16s,transform .16s}
+button:hover:enabled{background:#555;transform:scale(1.02)}
+button:disabled{cursor:default}
+.option button{color:#888;text-decoration:underline;background:none;margin:0;padding:0;width:auto;font-weight:400}
+.option button:hover:enabled{background:none;color:white}
+main>p{margin-top:20px}
+textarea{min-height:150px;resize:vertical}
+.actions{gap:50px}
+.actions button{width:116px}
+section{margin-top:20px;border:1px solid #444;padding:15px 20px;line-height:1.4}
+dialog{background:#444;border:2px solid #888;padding:20px;color:inherit;width:min(440px,78vw);line-height:1.5}
+dialog button{background:#666}
+#preview{width:100%;margin:6px 0}
+.transport button{width:36px;padding:7px;display:grid;place-items:center}
+#progress{flex:1;min-width:0;padding:0}
+output{font:13px monospace}
+#list{max-height:160px;overflow:auto}
+#list label{font-size:15px;margin:0;justify-content:start;overflow-wrap:anywhere}
+#list small{margin-left:auto;white-space:nowrap}
+#msg{color:#ffcb90}
+@media(max-width:850px){.home{position:absolute;width:34px;height:34px;left:9px;top:9px}.home svg{width:17px}body{padding:12px}main{padding:30px 22px}h1{font-size:25px}.actions{gap:8px;width:100%}.actions button{flex:1;padding:10px 4px;font-size:14px}.option label{font-size:16px}}
